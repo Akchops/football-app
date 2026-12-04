@@ -164,9 +164,8 @@ p { margin: 0; }
   position: absolute;
   inset: 0;
   /* Solid, always: the page never shows through the header. */
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  background: var(--bg);
+  border-bottom: 0.5px solid var(--glass-line);
   pointer-events: none;
 }
 .topbar > :not(.topbar-glass) { position: relative; }
