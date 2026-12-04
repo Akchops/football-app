@@ -389,7 +389,13 @@ the last step, so nothing goes down:
    come back from the account. Add it to the Home Screen and switch match
    reminders on again. **Photos and clips don't move** - the browser keeps them
    per address - so they stay in the old app.
-5. **Settings → General → Change visibility → Private.** The GitHub Pages site
+5. Repository variable `MOVED_TO` = the new address, then run **Deploy to
+   GitHub Pages**. The old site now shows a "Matchday has moved" banner with a
+   link, and every photo and clip has a **Save to phone** button (share sheet
+   on phones, a download elsewhere), so nobody loses them. Give people a week
+   or two, and ask everyone to sign in on the old app once first, so anything
+   kept only on their phone reaches the account.
+6. **Settings → General → Change visibility → Private.** The GitHub Pages site
    goes offline, and its workflow skips itself from then on.
 
 Everything is stored in the browser too, so the app works with no signal. The
