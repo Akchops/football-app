@@ -739,7 +739,7 @@ p { margin: 0; }
   /* A capsule under the page (not over it), so content never runs behind it. */
   position: relative;
   flex: none;
-  margin: 0 calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 12px);
+  margin: 0 calc(var(--safe-right) + 12px) max(8px, calc(var(--safe-bottom) - 24px)) calc(var(--safe-left) + 12px);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   padding: 5px;
