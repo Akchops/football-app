@@ -131,7 +131,6 @@ function Shell() {
   // iOS's large titles: as the page scrolls, the bar frosts over and the
   // brand gives way to the screen's own name.
   const { scrollY } = useScroll({ container: contentRef });
-  const barGlass = useTransform(scrollY, [0, 24], [0, 1]);
   const brandFade = useTransform(scrollY, [12, 44], [1, 0]);
   const titleFade = useTransform(scrollY, [28, 60], [0, 1]);
   const titleLift = useTransform(scrollY, [28, 60], [8, 0]);
@@ -263,7 +262,7 @@ function Shell() {
   return (
     <div className="app">
       <header className="topbar">
-        <m.div className="topbar-glass" style={{ opacity: barGlass }} aria-hidden="true" />
+        <div className="topbar-glass" aria-hidden="true" />
         <div className="topbar-titles">
           <m.div className="brand" style={{ opacity: brandFade }}>
             <span className="brand-mark">

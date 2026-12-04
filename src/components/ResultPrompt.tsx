@@ -42,6 +42,7 @@ export function ResultPrompt({
           : `${first.venue === 'away' ? 'Away at' : 'vs'} ${first.opponent || 'TBC'} · ${relativeDayLabel(first.date)} at ${formatTime(first.time)}`
       }
       onClose={onDismiss}
+      expandable={many}
       footer={
         <>
           <button className="ghost-btn wide" onClick={snoozeAll}>
