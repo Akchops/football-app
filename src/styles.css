@@ -150,8 +150,8 @@ p { margin: 0; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(var(--safe-top) + 8px) 16px 8px;
-  min-height: calc(var(--safe-top) + 52px);
+  padding: calc(var(--safe-top) + 14px) 16px 8px;
+  min-height: calc(var(--safe-top) + 58px);
   /* Floats over the page, so content scrolls under the frosted bar. */
   position: absolute;
   top: 0;
@@ -164,9 +164,8 @@ p { margin: 0; }
   position: absolute;
   inset: 0;
   /* Solid, always: the page never shows through the header. */
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  background: var(--bg);
+  border-bottom: 0.5px solid var(--glass-line);
   pointer-events: none;
 }
 .topbar > :not(.topbar-glass) { position: relative; }
@@ -217,7 +216,7 @@ p { margin: 0; }
   overflow-y: auto;
   overscroll-behavior-y: contain;
   /* Clear the floating bars above and below. */
-  padding-top: calc(var(--safe-top) + 52px);
+  padding-top: calc(var(--safe-top) + 58px);
   /* The tab bar sits below the page now, so only the + button's overhang needs room. */
   padding-bottom: 32px;
 }
