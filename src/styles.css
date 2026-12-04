@@ -808,21 +808,7 @@ p { margin: 0; }
   will-change: transform;
 }
 
-/* The screen behind sinks back while a sheet is up - the iOS card stack. */
-body { transition: background-color 0.4s; }
-html[data-sheet-open] body { background: #000; }
-@media (prefers-reduced-motion: no-preference) {
-  .app {
-    transform-origin: 50% 0;
-    /* Transform only: it runs on the GPU, so the whole screen can move without repainting. */
-    transition: transform 0.55s cubic-bezier(0.32, 0.72, 0, 1);
-  }
-  html[data-sheet-open] .app {
-    transform: translateY(calc(var(--safe-top) + 10px)) scale(0.93);
-    border-radius: 14px;
-    overflow: hidden;
-  }
-}
+/* The screen behind stays full size while a sheet is up. */
 
 .sheet-head {
   position: relative;
