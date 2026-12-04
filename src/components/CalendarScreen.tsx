@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { m } from 'motion/react';
 import { springs } from '../lib/motion';
 import { useStore } from '../store/AppStore';
@@ -27,6 +27,7 @@ export function CalendarScreen({
   onOpenTraining,
   onEnterResult,
   onOpenCard,
+  onSelectedChange,
 }: {
   now: Date;
   onOpenMatch: (match: Match) => void;
@@ -38,6 +39,8 @@ export function CalendarScreen({
   onEnterResult: (match: Match) => void;
   /** The little card by the greeting opens the full one, on Stats. */
   onOpenCard?: () => void;
+  /** Tells the app which day is picked, so the + button can add to it. */
+  onSelectedChange?: (dateISO: string | null) => void;
 }) {
   const { matches, settings, colorOf, teams, competitions, updateSettings, profile, training } = useStore();
   const [cursor, setCursorState] = useState(() => startOfMonth(now));
@@ -48,6 +51,11 @@ export function CalendarScreen({
     setCursorState(next);
   };
   const [selected, setSelected] = useState(() => todayISO(now));
+  useEffect(() => {
+    onSelectedChange?.(selected);
+    return () => onSelectedChange?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
