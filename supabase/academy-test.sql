@@ -16,6 +16,8 @@
 drop table if exists t_acad;
 create table t_acad (k text primary key, v text);
 grant all on t_acad to authenticated;
+alter table t_acad enable row level security;
+create policy t_acad_scratch on t_acad for all to authenticated using (true) with check (true);
 
 create or replace function public.t_set(k text, v text) returns void language sql as $$
   insert into t_acad values (k, v) on conflict (k) do update set v = excluded.v;

@@ -9,6 +9,8 @@
 drop table if exists t_ids;
 create table t_ids (k text primary key, v uuid);
 grant all on t_ids to authenticated;
+alter table t_ids enable row level security;
+create policy t_ids_scratch on t_ids for all to authenticated using (true) with check (true);
 
 delete from auth.users;
 insert into auth.users (id, email) values
@@ -315,6 +317,7 @@ begin
   raise notice 'PASS: the schema version can be read without signing in';
 end $$;
 reset role;
+drop table t_ids;
 
 \echo ''
 \echo 'ALL RLS CHECKS PASSED'

@@ -1,6 +1,8 @@
 -- Minimal stand-in for the pieces of Supabase the schema leans on.
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
+-- Supabase's own auth.users has RLS on; with no policy, API roles see nothing.
+alter table auth.users enable row level security;
 
 -- These match Supabase's own definitions: PostgREST sets request.jwt.claims
 -- (the whole token as JSON); older setups set request.jwt.claim.sub.
