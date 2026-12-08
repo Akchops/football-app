@@ -107,7 +107,7 @@ if [ -n "$account_id" ]; then
 fi
 
 echo "Looking for an existing rate-limit store called $KV_TITLE..."
-list=$(npx wrangler kv namespace list 2>/dev/null || echo '[]')
+list=$(npx wrangler --config wrangler.toml kv namespace list 2>/dev/null || echo '[]')
 id=$(printf '%s' "$list" | node -e "
   let raw = '';
   process.stdin.on('data', (c) => (raw += c));
@@ -123,7 +123,7 @@ id=$(printf '%s' "$list" | node -e "
 
 if [ -z "$id" ]; then
   echo "None found - creating it..."
-  created=$(npx wrangler kv namespace create RATE_LIMIT 2>&1)
+  created=$(npx wrangler --config wrangler.toml kv namespace create RATE_LIMIT 2>&1)
   echo "$created"
   id=$(printf '%s' "$created" | grep -oE '[0-9a-f]{32}' | head -1)
 fi
@@ -158,10 +158,10 @@ if [ -n "${APP_ORIGIN:-}" ]; then
 fi
 
 echo "Storing the Gemini key as a secret..."
-printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY
+printf '%s' "$GEMINI_API_KEY" | npx wrangler --config wrangler.toml secret put GEMINI_API_KEY
 
 echo "Deploying..."
-if npx wrangler deploy > deploy.log 2>&1; then
+if npx wrangler --config wrangler.toml deploy > deploy.log 2>&1; then
   cat deploy.log
 else
   cat deploy.log
