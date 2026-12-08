@@ -9,15 +9,15 @@ describe('movedTarget', () => {
     expect(movedTarget('  ', here)).toBeNull();
   });
   it('gives the new address on the old site', () => {
-    expect(movedTarget('https://matchday.pages.dev', here)).toBe('https://matchday.pages.dev/');
+    expect(movedTarget('https://matchday.you.workers.dev', here)).toBe('https://matchday.you.workers.dev/');
   });
   it('stays quiet on the new site itself', () => {
-    expect(movedTarget('https://matchday.pages.dev/', 'https://matchday.pages.dev')).toBeNull();
+    expect(movedTarget('https://matchday.you.workers.dev/', 'https://matchday.you.workers.dev')).toBeNull();
   });
   it('refuses anything that is not a plain https address', () => {
-    expect(movedTarget('http://matchday.pages.dev', here)).toBeNull();
+    expect(movedTarget('http://matchday.you.workers.dev', here)).toBeNull();
     expect(movedTarget('javascript:alert(1)', here)).toBeNull();
-    expect(movedTarget('matchday.pages.dev', here)).toBeNull();
+    expect(movedTarget('matchday.you.workers.dev', here)).toBeNull();
   });
 });
 

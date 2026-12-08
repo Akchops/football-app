@@ -19,8 +19,8 @@ concurrency:
 jobs:
   build:
     # GitHub Pages on the free plan only serves public repositories. Once the
-    # repository is private, the app lives on Cloudflare Pages
-    # (deploy-cloudflare.yml) and this deploy skips itself instead of failing.
+    # repository is private, the app lives on Cloudflare (see "Hosting it" in
+    # README.md) and this deploy skips itself instead of failing.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:

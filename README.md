@@ -358,29 +358,33 @@ aren't set up on the server.
 
 ## Hosting it
 
-Two deploy workflows build the app, run the tests and publish it on every push
-to the working branch (or on demand from the Actions tab).
+The app is hosted on GitHub Pages or on Cloudflare; both can run side by side.
 
-**Cloudflare Pages** (`.github/workflows/deploy-cloudflare.yml`) works with a
-private repository on the free plan, and serves the app from
-`https://<project>.pages.dev/`. It uses the AI proxy's `CLOUDFLARE_API_TOKEN`
-secret, which needs one more permission: dash.cloudflare.com/profile/api-tokens
-→ the token → **Edit** → add **Account · Cloudflare Pages · Edit** → Update
-token (its value stays the same). The first run creates the Pages project,
-named `matchday` unless the `PAGES_PROJECT` repository variable says otherwise,
-and prints the address. Cloudflare also adds the safety headers in
-`public/_headers`.
+**Cloudflare** works with a private repository on the free plan. In the
+dashboard: **Workers & Pages → Create → Connect to Git**, pick this repository
+and its main branch, and set:
+
+- Name: `matchday` (it must match `wrangler.jsonc`)
+- Build command `npm run build`, deploy command `npx wrangler deploy`
+- Build variables: `VITE_BASE` = `/` (without it the site loads blank),
+  `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AI_PROXY_URL` (the AI
+  proxy's address), `VITE_ACADEMY` = `true`, `NODE_VERSION` = `22`
+- Preview builds off: other branches would get public addresses the app and
+  Supabase don't know
+
+Cloudflare then rebuilds the app on every push and serves it at
+`https://matchday.<you>.workers.dev/`. `wrangler.jsonc` says where the built
+files are; `public/_headers` adds the safety headers.
 
 **GitHub Pages** (`.github/workflows/deploy.yml`) serves
 `https://<user>.github.io/football-app/`. It needs **Settings → Pages → Source:
 GitHub Actions** set once, and a public repository (or GitHub Pro). Once the
 repository is private it skips itself.
 
-**Moving from GitHub Pages to Cloudflare Pages.** Both run side by side until
+**Moving from GitHub Pages to Cloudflare.** Both run side by side until
 the last step, so nothing goes down:
 
-1. Add the Pages permission to the Cloudflare token (above), then run **Deploy
-   to Cloudflare Pages**. It prints the new address.
+1. Set up Cloudflare (above). Its first build gives the new address.
 2. Repository variable `APP_ORIGIN` = that address, then run **Deploy AI
    proxy**, so the Coach, imports and reminders answer the new address.
 3. Supabase → **Authentication → URL Configuration**: Site URL = the new
