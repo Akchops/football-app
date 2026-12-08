@@ -14,6 +14,7 @@ export function Sheet({
   children,
   footer,
   dismissible = true,
+  expandable = false,
 }: {
   open: boolean;
   title: string;
@@ -22,12 +23,14 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   dismissible?: boolean;
+  /** Opens at a short height; pull up for full height, down to shrink back (down again to close). */
+  expandable?: boolean;
 }) {
   if (!open) return null;
   // On <body>, not inside the app: the app shrinks back while a sheet is up,
   // and a sheet inside it would shrink with it.
   return createPortal(
-    <SheetFrame title={title} subtitle={subtitle} onClose={onClose} footer={footer} dismissible={dismissible}>
+    <SheetFrame title={title} subtitle={subtitle} onClose={onClose} footer={footer} dismissible={dismissible} expandable={expandable}>
       {children}
     </SheetFrame>,
     document.body,
@@ -47,6 +50,7 @@ function SheetFrame({
   children,
   footer,
   dismissible,
+  expandable,
 }: {
   title: string;
   subtitle?: string;
@@ -54,7 +58,9 @@ function SheetFrame({
   children: ReactNode;
   footer?: ReactNode;
   dismissible: boolean;
+  expandable: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // Opened from a tapped match: grow out of that row rather than rise from the bottom.
@@ -121,6 +127,18 @@ function SheetFrame({
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (!dismissible) return;
+    if (expandable) {
+      const up = info.offset.y < -40 || info.velocity.y < -500;
+      const down = info.offset.y > 40 || info.velocity.y > 500;
+      if (!expanded && up) {
+        setExpanded(true);
+        return void animate(y, 0, { ...springs.snappy, velocity: info.velocity.y });
+      }
+      if (expanded && down) {
+        setExpanded(false);
+        return void animate(y, 0, { ...springs.snappy, velocity: info.velocity.y });
+      }
+    }
     if (info.offset.y > height() / 3 || info.velocity.y > 650) leave(info.velocity.y);
     else animate(y, 0, { ...springs.snappy, velocity: info.velocity.y });
   };
@@ -138,7 +156,7 @@ function SheetFrame({
       />
       <m.div
         ref={panelRef}
-        className="sheet"
+        className={expandable && !expanded ? 'sheet compact' : 'sheet'}
         role="dialog"
         aria-modal="true"
         aria-label={title}

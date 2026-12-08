@@ -131,8 +131,9 @@ function Shell() {
   }, [tab]);
   // iOS's large titles: as the page scrolls, the bar frosts over and the
   // brand gives way to the screen's own name.
+  // The day picked on the calendar, so the + button adds to it rather than to today.
+  const [calendarDate, setCalendarDate] = useState<string | null>(null);
   const { scrollY } = useScroll({ container: contentRef });
-  const barGlass = useTransform(scrollY, [0, 24], [0, 1]);
   const brandFade = useTransform(scrollY, [12, 44], [1, 0]);
   const titleFade = useTransform(scrollY, [28, 60], [0, 1]);
   const titleLift = useTransform(scrollY, [28, 60], [8, 0]);
@@ -264,7 +265,7 @@ function Shell() {
   return (
     <div className="app">
       <header className="topbar">
-        <m.div className="topbar-glass" style={{ opacity: barGlass }} aria-hidden="true" />
+        <div className="topbar-glass" aria-hidden="true" />
         <div className="topbar-titles">
           <m.div className="brand" style={{ opacity: brandFade }}>
             <span className="brand-mark">
@@ -324,6 +325,7 @@ function Shell() {
             }}
             onEnterResult={openResult}
             onOpenCard={() => setTab('stats')}
+            onSelectedChange={setCalendarDate}
           />
         )}
         {tab === 'matches' && (
@@ -367,9 +369,9 @@ function Shell() {
               {i === 2 && (
                 <AddButton
                   items={[
-                    { label: 'Match', hint: 'A game on the calendar', Icon: BallIcon, run: () => setMatchForm({ mode: 'create', dateISO: todayISO(now) }) },
+                    { label: 'Match', hint: 'A game on the calendar', Icon: BallIcon, run: () => setMatchForm({ mode: 'create', dateISO: calendarDate ?? todayISO(now) }) },
                     { label: 'Tournament', hint: 'A day of games, with groups', Icon: TrophyIcon, run: () => setTournamentOpen(true) },
-                    { label: 'Training', hint: 'A session you went to', Icon: RunIcon, run: () => setTrainingForm({ mode: 'create', dateISO: todayISO(now) }) },
+                    { label: 'Training', hint: 'A session you went to', Icon: RunIcon, run: () => setTrainingForm({ mode: 'create', dateISO: calendarDate ?? todayISO(now) }) },
                     { label: 'Import fixtures', hint: 'From a photo or a message', Icon: PasteIcon, run: () => setImportOpen(true) },
                   ]}
                 />
