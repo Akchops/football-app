@@ -1,0 +1,12 @@
+// Hosts the built app (dist/) on Cloudflare, as a Worker that serves static
+// files. Cloudflare builds it from the repository - see "Hosting it" in
+// README.md. (The AI proxy has its own config in worker/.)
+{
+  "name": "matchday",
+  "compatibility_date": "2026-08-01",
+  "assets": {
+    "directory": "./dist",
+    // Any address that isn't a file opens the app, like a single-page app wants.
+    "not_found_handling": "single-page-application"
+  }
+}

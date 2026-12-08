@@ -18,6 +18,10 @@ concurrency:
 
 jobs:
   build:
+    # GitHub Pages on the free plan only serves public repositories. Once the
+    # repository is private, the app lives on Cloudflare (see "Hosting it" in
+    # README.md) and this deploy skips itself instead of failing.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +49,9 @@ jobs:
           # is set to false. Like signing in, it only shows once the Supabase
           # project above is set up, with the latest supabase/schema.sql.
           VITE_ACADEMY: ${{ vars.VITE_ACADEMY || 'true' }}
+          # Set MOVED_TO to the new address and the old site shows a "Matchday has
+          # moved" banner (see README, "Hosting it"). Empty: no banner.
+          VITE_MOVED_TO: ${{ vars.MOVED_TO }}
 
       # Static host with no server-side routing, so the 404 page serves the app.
       - run: cp dist/index.html dist/404.html

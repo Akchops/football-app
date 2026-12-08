@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { formatBytes, formatDuration, getMediaBlob, type MediaMeta } from '../store/media';
+import { saveMediaToDevice } from '../lib/saveMedia';
 import { Spinner } from './ui';
 
 /** Full-screen playback for one photo or clip. */
@@ -15,6 +16,25 @@ export function MediaViewer({
   actions?: ReactNode;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState('');
+
+  useEffect(() => setSaveNote(''), [item]);
+
+  const save = async () => {
+    if (!item || saving) return;
+    setSaving(true);
+    setSaveNote('');
+    try {
+      const result = await saveMediaToDevice(item);
+      if (result === 'downloaded') setSaveNote('Saved to your downloads.');
+      else if (result === 'shared') setSaveNote('');
+    } catch (error) {
+      setSaveNote(error instanceof Error ? error.message : 'Could not save that.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Object URLs exist only while a clip is open, and are revoked on close.
   useEffect(() => {
@@ -73,7 +93,17 @@ export function MediaViewer({
           {item.duration ? ` · ${formatDuration(item.duration)}` : ''}
         </p>
 
-        {actions && <div className="viewer-actions">{actions}</div>}
+        <div className="viewer-actions">
+          <button className="ghost-btn" onClick={() => void save()} disabled={saving || !url}>
+            {saving ? 'Saving…' : 'Save to phone'}
+          </button>
+          {actions}
+        </div>
+        {saveNote && (
+          <p className="muted small" role="status">
+            {saveNote}
+          </p>
+        )}
       </div>
     </div>
   );

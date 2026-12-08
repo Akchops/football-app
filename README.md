@@ -358,17 +358,49 @@ aren't set up on the server.
 
 ## Hosting it
 
-`.github/workflows/deploy.yml` builds the app, runs the tests, and publishes it
-to GitHub Pages on every push to the working branch (or on demand from the
-Actions tab). It needs Pages enabled once, by hand:
+The app is hosted on GitHub Pages or on Cloudflare; both can run side by side.
 
-1. **Settings → Pages → Source: GitHub Actions**
-2. GitHub Pages needs the repository to be public, or a GitHub Pro plan for a
-   private one.
+**Cloudflare** works with a private repository on the free plan. In the
+dashboard: **Workers & Pages → Create → Connect to Git**, pick this repository
+and its main branch, and set:
 
-Once that's set, the site is served from
-`https://<user>.github.io/football-app/`. The build uses relative asset paths,
-so it works from that subpath without extra configuration.
+- Name: `matchday` (it must match `wrangler.jsonc`)
+- Build command `npm run build`, deploy command `npx wrangler deploy`
+- Build variables: `VITE_BASE` = `/` (without it the site loads blank),
+  `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AI_PROXY_URL` (the AI
+  proxy's address), `VITE_ACADEMY` = `true`, `NODE_VERSION` = `22`
+- Preview builds off: other branches would get public addresses the app and
+  Supabase don't know
+
+Cloudflare then rebuilds the app on every push and serves it at
+`https://matchday.<you>.workers.dev/`. `wrangler.jsonc` says where the built
+files are; `public/_headers` adds the safety headers.
+
+**GitHub Pages** (`.github/workflows/deploy.yml`) serves
+`https://<user>.github.io/football-app/`. It needs **Settings → Pages → Source:
+GitHub Actions** set once, and a public repository (or GitHub Pro). Once the
+repository is private it skips itself.
+
+**Moving from GitHub Pages to Cloudflare.** Both run side by side until
+the last step, so nothing goes down:
+
+1. Set up Cloudflare (above). Its first build gives the new address.
+2. Repository variable `APP_ORIGIN` = that address, then run **Deploy AI
+   proxy**, so the Coach, imports and reminders answer the new address.
+3. Supabase → **Authentication → URL Configuration**: Site URL = the new
+   address, and add it with `**` on the end under Redirect URLs.
+4. On each phone, open the new address and sign in: matches, teams and stats
+   come back from the account. Add it to the Home Screen and switch match
+   reminders on again. **Photos and clips don't move** - the browser keeps them
+   per address - so they stay in the old app.
+5. Repository variable `MOVED_TO` = the new address, then run **Deploy to
+   GitHub Pages**. The old site now shows a "Matchday has moved" banner with a
+   link, and every photo and clip has a **Save to phone** button (share sheet
+   on phones, a download elsewhere), so nobody loses them. Give people a week
+   or two, and ask everyone to sign in on the old app once first, so anything
+   kept only on their phone reaches the account.
+6. **Settings → General → Change visibility → Private.** The GitHub Pages site
+   goes offline, and its workflow skips itself from then on.
 
 Everything is stored in the browser too, so the app works with no signal. The
 account it signs in to keeps a copy, so a new phone gets everything back by
