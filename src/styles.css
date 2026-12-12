@@ -1141,6 +1141,7 @@ select.input {
 }
 .onboard-body h1 { font-size: 26px; }
 .onboard-lead { color: var(--muted); font-size: 14px; margin-top: -8px; }
+.onboard-body .install-banner { margin: 0; }
 
 .onboard-foot {
   display: flex;
