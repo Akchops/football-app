@@ -4,6 +4,7 @@ import { useStore } from '../store/AppStore';
 import { useSync } from '../store/SyncProvider';
 import { JoinQuestionCard, SignInForm } from './AccountSettings';
 import { Logo } from './Logo';
+import { MovedBanner } from './MovedBanner';
 import { Spinner } from './ui';
 
 /**
@@ -19,6 +20,7 @@ export function SignInScreen() {
   const hasLocal = hasContent(data);
   return (
     <Frame>
+      <MovedBanner signedOut={!hasLocal} />
       <h1>Sign in to Matchday</h1>
       <p className="onboard-lead">
         {hasLocal

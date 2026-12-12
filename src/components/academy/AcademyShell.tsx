@@ -20,6 +20,7 @@ import { StatsScreen } from './StatsScreen';
 import { TablesScreen } from './TablesScreen';
 import { StaffScreen } from './StaffScreen';
 import { UsernameForm } from './UsernameForm';
+import { MovedBanner } from '../MovedBanner';
 
 type TabDef = { id: AcademyTab; label: string; Icon: (p: { on?: boolean }) => JSX.Element };
 const HOME: TabDef = { id: 'home', label: 'Home', Icon: HomeIcon };
@@ -218,6 +219,7 @@ export default function AcademyShell({ hasPlayer }: { hasPlayer: boolean }) {
       </header>
 
       <main className="content" ref={contentRef}>
+        <MovedBanner />
         {academy.loaded && academy.status === 'offline' && (
           <p className="notice offline-note">No signal - this is what the phone last saw.</p>
         )}
