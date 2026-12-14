@@ -7,7 +7,7 @@ import { Logo } from './Logo';
  * The very first question on a new phone, once academies exist: one player's
  * matches, or an academy's whole set-up. Either can add the other later.
  */
-export function WhoIsThisFor({ onPick }: { onPick: (mode: AppMode) => void }) {
+export function WhoIsThisFor({ onPick, onSignIn }: { onPick: (mode: AppMode) => void; onSignIn?: () => void }) {
   const sync = useSync();
   return (
     <div className="onboarding">
@@ -44,6 +44,12 @@ export function WhoIsThisFor({ onPick }: { onPick: (mode: AppMode) => void }) {
             </span>
           </span>
         </button>
+
+        {!sync.account && onSignIn && (
+          <button type="button" className="link-btn" onClick={onSignIn}>
+            I already have an account
+          </button>
+        )}
 
         {sync.account && (
           <p className="muted small">

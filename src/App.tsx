@@ -169,6 +169,8 @@ function Shell() {
   const [seenAccount, setSeenAccount] = useState(accountId);
   const [signedInHere, setSignedInHere] = useState<string | null>(null);
   const [carryOn, setCarryOn] = useState(false);
+  // Chose "I already have an account" on the first screen: sign in before any setup.
+  const [wantsSignIn, setWantsSignIn] = useState(false);
   if (accountId !== seenAccount) {
     setSeenAccount(accountId);
     setSignedInHere(accountId && !seenAccount ? accountId : null);
@@ -223,10 +225,25 @@ function Shell() {
   );
   const showInvite = inviteYear !== null && !showPrompt && !sheetOpen && !showAgeAsk && !wrappedView;
 
-  // With accounts in this build, nothing opens until someone signs in. A phone
-  // that has signed in before opens at once, signal or not.
+  // With accounts in this build, nothing opens until someone signs in - but a
+  // brand-new phone sets the player up first, and signs in as the last step, so
+  // the account is made from a finished profile. Someone who already has an
+  // account can skip ahead to signing in. A phone that has signed in before
+  // opens at once, signal or not.
   if (sync.available && !sync.account) {
-    return sync.status === 'checking' ? <OpeningSplash /> : <SignInScreen />;
+    if (sync.status === 'checking') return <OpeningSplash />;
+    if (!profile.onboardedAt && !wantsSignIn && !(ACADEMY && academy.enabled && academy.mode === 'academy')) {
+      if (ACADEMY && academy.enabled && academy.mode === null) {
+        return <WhoIsThisFor onPick={academy.setMode} onSignIn={() => setWantsSignIn(true)} />;
+      }
+      return (
+        <OnboardingScreen
+          onBack={ACADEMY && academy.enabled ? () => academy.setMode(null) : undefined}
+          onSignIn={() => setWantsSignIn(true)}
+        />
+      );
+    }
+    return <SignInScreen onBack={wantsSignIn ? () => setWantsSignIn(false) : undefined} />;
   }
 
   // Academy staff: their half of the app, with no player's calendar unless this phone has one.
