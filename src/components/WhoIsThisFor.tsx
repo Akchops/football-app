@@ -2,15 +2,17 @@ import type { AppMode } from '../store/AcademyProvider';
 import { useSync } from '../store/SyncProvider';
 import { BallIcon, ShieldIcon } from './icons';
 import { Logo } from './Logo';
+import { useNightShell } from './OnboardingArt';
 
 /**
  * The very first question on a new phone, once academies exist: one player's
  * matches, or an academy's whole set-up. Either can add the other later.
  */
 export function WhoIsThisFor({ onPick, onSignIn }: { onPick: (mode: AppMode) => void; onSignIn?: () => void }) {
+  useNightShell();
   const sync = useSync();
   return (
-    <div className="onboarding">
+    <div className="onboarding ob-night">
       <div className="onboard-top">
         <div className="onboard-brand">
           <Logo />
@@ -18,7 +20,7 @@ export function WhoIsThisFor({ onPick, onSignIn }: { onPick: (mode: AppMode) => 
         </div>
       </div>
       <div className="onboard-body">
-        <h1>Who&apos;s this for?</h1>
+        <h1 className="ob-title">Who&apos;s this for?</h1>
         <p className="onboard-lead">Pick one to start. You can add the other later.</p>
 
         <button type="button" className="who-card" onClick={() => onPick('player')}>

@@ -34,7 +34,9 @@ export function MovedBanner({ signedOut = false }: { signedOut?: boolean }) {
     <div className="install-banner" role="status">
       <div className="install-row">
         <span className="install-icon" aria-hidden="true">
-          ➡️
+          <svg viewBox="0 0 24 24" width="22" height="22">
+            <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </span>
         <div className="install-text">
           <strong>Matchday has moved</strong>

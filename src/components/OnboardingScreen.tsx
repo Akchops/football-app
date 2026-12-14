@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { m } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import { useStore } from '../store/AppStore';
 import {
   AGE_GROUPS, MATCH_LENGTHS, POSITIONS_BY_GROUP, POSITION_GROUP_BLURB, POSITION_GROUP_LABEL, REMINDER_LEADS,
@@ -13,6 +13,9 @@ import { BusyLabel } from './ui';
 import { JoinQuestionCard } from './AccountSettings';
 import { Logo } from './Logo';
 import { MovedBanner } from './MovedBanner';
+import {
+  DateFields, HeroArt, LiveCard, PitchPicker, PlayerCard, ProgressTrack, Rise, TimeDial, useNightShell,
+} from './OnboardingArt';
 
 interface DraftTeam {
   name: string;
@@ -21,43 +24,9 @@ interface DraftTeam {
 
 type StepId = 'welcome' | 'name' | 'born' | 'age' | 'zone' | 'spot' | 'team' | 'match' | 'remind' | 'review';
 
-const GROUPS: PositionGroup[] = ['forward', 'midfielder', 'defender', 'goalkeeper'];
 const AGE_CHOICES = ['', ...AGE_GROUPS];
-
-/** Where each position stands on the pitch drawing: x across, y up from the keeper (300 x 440). */
-const SPOTS: Record<string, [number, number]> = {
-  GK: [150, 388],
-  LWB: [34, 262], LB: [58, 322], CB: [150, 322], RB: [242, 322], RWB: [266, 262],
-  CDM: [150, 232], LM: [46, 188], CM: [150, 188], RM: [254, 188], CAM: [150, 144],
-  LW: [58, 96], CF: [150, 96], RW: [242, 96], ST: [150, 52],
-};
 const USUAL_SPOT: Record<PositionGroup, string> = { goalkeeper: 'GK', defender: 'CB', midfielder: 'CM', forward: 'ST' };
-const BANDS: Record<PositionGroup, { y: number; h: number }> = {
-  forward: { y: 14, h: 118 },
-  midfielder: { y: 132, h: 112 },
-  defender: { y: 244, h: 106 },
-  goalkeeper: { y: 350, h: 78 },
-};
-
-/** A headline whose words rise out from behind a mask, one after another. */
-function Rise({ children }: { children: string }) {
-  return (
-    <h1 className="ob-title" aria-label={children}>
-      {children.split(' ').map((word, i) => (
-        <span className="ob-word" key={i} aria-hidden="true">
-          <m.span
-            className="ob-word-in"
-            initial={{ y: '112%', rotate: 5 }}
-            animate={{ y: '0%', rotate: 0 }}
-            transition={{ ...springs.smooth, delay: 0.06 + i * 0.05 }}
-          >
-            {word}
-          </m.span>
-        </span>
-      ))}
-    </h1>
-  );
-}
+const SHAKE = { x: [0, -9, 9, -6, 6, 0] };
 
 /**
  * First-run setup, before anyone has an account: ten short screens, one
@@ -69,6 +38,8 @@ function Rise({ children }: { children: string }) {
 export function OnboardingScreen({
   onBack, onSignIn,
 }: { onBack?: () => void; onSignIn?: () => void } = {}) {
+  useNightShell();
+  const reduced = useReducedMotion();
   const { profile, settings, updateProfile, updateSettings, addTeam, teams } = useStore();
 
   const [stepIndex, setStepIndex] = useState(0);
@@ -78,6 +49,7 @@ export function OnboardingScreen({
 
   const [name, setName] = useState(profile.name);
   const [dob, setDob] = useState(profile.dateOfBirth);
+  const [dobTyped, setDobTyped] = useState(Boolean(profile.dateOfBirth));
   const [ageGroup, setAgeGroup] = useState(profile.ageGroup);
   const [touchedAge, setTouchedAge] = useState(Boolean(profile.ageGroup));
   const [group, setGroup] = useState<PositionGroup | null>(profile.onboardedAt ? profile.positionGroup : null);
@@ -142,7 +114,10 @@ export function OnboardingScreen({
 
   const next = () => {
     if (step === 'name' && !name.trim()) return refuse('What should we call you?');
-    if (step === 'zone' && !group) return refuse('Tap the part of the pitch you play in.');
+    if (step === 'born' && dobTyped && !dob) {
+      return refuse('That date does not look right. Day, month, then a four-digit year, or clear the boxes to skip.');
+    }
+    if (step === 'zone' && !group) return refuse('Tap the line of the pitch you play in.');
     if (step === 'team' && draftTeams.every((t) => !t.name.trim())) {
       return refuse('Name at least one team. You can add more later.');
     }
@@ -183,9 +158,14 @@ export function OnboardingScreen({
   const first = name.trim().split(/\s+/)[0] || 'there';
   const lastStep = step === 'review';
   const teamColor = draftTeams[0]?.color ?? TEAM_COLORS[0];
+  const namedTeams = draftTeams.filter((t) => t.name.trim()).map((t) => t.name.trim());
+  const pitchStep = step === 'zone' || step === 'spot';
+  const showDock = step !== 'welcome' && step !== 'review';
+  // The zone and spot questions share one screen, so the pitch carries over between them.
+  const screenKey = step === 'spot' ? 'zone' : step;
 
   return (
-    <div className="onboarding ob" onKeyDown={enterToContinue}>
+    <div className="onboarding ob ob-night" onKeyDown={enterToContinue}>
       <div className="ob-top">
         <div className="onboard-brand">
           <Logo />
@@ -197,20 +177,23 @@ export function OnboardingScreen({
           </div>
         )}
       </div>
-      <div className="ob-track" aria-hidden="true">
-        <m.div
-          className="ob-track-fill"
-          initial={false}
-          animate={{ scaleX: stepIndex / (steps.length - 1) }}
-          transition={springs.smooth}
+      <ProgressTrack index={stepIndex} total={steps.length - 1} />
+
+      {showDock && (
+        <LiveCard
+          name={name}
+          position={group ? position || '' : ''}
+          ageGroup={effectiveAge}
+          team={namedTeams[0] ?? ''}
+          color={namedTeams.length > 0 ? teamColor : null}
         />
-      </div>
+      )}
 
       <div className="ob-stage">
         <m.div
-          key={step}
+          key={screenKey}
           className="ob-screen"
-          initial={{ clipPath: dir > 0 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)', x: dir * 56 }}
+          initial={reduced ? false : { clipPath: dir > 0 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)', x: dir * 56 }}
           animate={{ clipPath: 'inset(0 0 0 0%)', x: 0 }}
           transition={springs.smooth}
         >
@@ -218,32 +201,30 @@ export function OnboardingScreen({
             {step === 'welcome' && (
               <>
                 <MovedBanner signedOut />
-                <Rise>Every match. Every stat. Yours.</Rise>
+                <Rise big>{'Every match.|Every stat.|Yours.'}</Rise>
                 <p className="ob-lead">
-                  Matchday keeps your fixtures, results and stats in one place, and it works with no signal. A few
-                  quick questions, then your player card is ready.
+                  Fixtures, results and your own numbers, kept on your phone. It works with no signal. Nine questions,
+                  then your player card.
                 </p>
                 <SignedInAs />
-                <div className="ob-welcome-ball" aria-hidden="true">
-                  <Logo />
-                </div>
+                <HeroArt />
               </>
             )}
 
             {step === 'name' && (
               <>
                 <Rise>What should we call you?</Rise>
-                <p className="ob-lead">A first name is plenty. It goes on your player card.</p>
+                <p className="ob-lead">A first name is enough. It goes on your player card.</p>
                 <m.input
                   key={shake}
-                  className="ob-big-input"
+                  className={error ? 'ob-big-input bad' : 'ob-big-input'}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
                   autoComplete="given-name"
                   autoFocus
                   aria-label="Your name"
-                  animate={shake ? { x: [0, -9, 9, -6, 6, 0] } : undefined}
+                  animate={shake ? SHAKE : undefined}
                   transition={{ duration: 0.34 }}
                 />
               </>
@@ -251,17 +232,25 @@ export function OnboardingScreen({
 
             {step === 'born' && (
               <>
-                <Rise>{`When's your birthday, ${first}?`}</Rise>
+                <Rise>{`When were you born, ${first}?`}</Rise>
                 <p className="ob-lead">
-                  It suggests your age group, and the app asks again when a new season starts. You can skip it.
+                  It suggests your age group, and Matchday asks again when a new season starts. Leave it empty to skip.
                 </p>
-                <input
-                  className="ob-big-input date"
-                  type="date"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  aria-label="Date of birth"
-                />
+                <m.div
+                  key={shake}
+                  animate={shake ? SHAKE : undefined}
+                  transition={{ duration: 0.34 }}
+                >
+                  <DateFields
+                    value={dob}
+                    bad={Boolean(error)}
+                    onChange={(iso, typed) => {
+                      setDob(iso);
+                      setDobTyped(typed);
+                      setError('');
+                    }}
+                  />
+                </m.div>
                 <div className="ob-readout" aria-live="polite">
                   {age !== null ? (
                     <>
@@ -277,11 +266,11 @@ export function OnboardingScreen({
 
             {step === 'age' && (
               <>
-                <Rise>Which age group do you play in?</Rise>
+                <Rise>Which age group?</Rise>
                 <p className="ob-lead">
                   {suggested && !touchedAge
                     ? `From your birthday, ${suggested} looks right. Change it if you play up or down.`
-                    : 'Use the arrows. Not sure yet is fine.'}
+                    : 'Use the arrows. Playing up or down a year? Set the group you turn out for.'}
                 </p>
                 <div className="ob-dial">
                   <button type="button" className="ob-dial-btn" onClick={() => stepAge(-1)} aria-label="Younger">
@@ -289,109 +278,56 @@ export function OnboardingScreen({
                       <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   </button>
-                  <m.div
-                    key={effectiveAge || 'none'}
-                    className="ob-dial-value"
-                    initial={{ y: 28 * dir, clipPath: 'inset(0 0 100% 0)' }}
-                    animate={{ y: 0, clipPath: 'inset(0 0 0% 0)' }}
-                    transition={springs.snappy}
-                    aria-live="polite"
-                  >
-                    {effectiveAge || '?'}
-                  </m.div>
+                  <div className="ob-dial-window">
+                    <m.div
+                      key={effectiveAge || 'none'}
+                      className="ob-dial-value"
+                      initial={{ y: `${105 * dir}%` }}
+                      animate={{ y: '0%' }}
+                      transition={springs.snappy}
+                      aria-live="polite"
+                    >
+                      {effectiveAge || '?'}
+                    </m.div>
+                  </div>
                   <button type="button" className="ob-dial-btn" onClick={() => stepAge(1)} aria-label="Older">
                     <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
                       <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   </button>
                 </div>
-                <p className="ob-dial-caption">{effectiveAge || 'Not sure yet'}</p>
+                {!effectiveAge && <p className="ob-dial-caption">Not sure yet</p>}
               </>
             )}
 
-            {step === 'zone' && (
+            {pitchStep && (
               <>
-                <Rise>Where on the pitch are you at home?</Rise>
+                <Rise key={step}>{step === 'zone' ? 'Where do you play?' : 'Which spot exactly?'}</Rise>
                 <p className="ob-lead">
-                  Tap your part of the pitch. It decides which stats Matchday tracks: a keeper gets saves and clean
-                  sheets, not shots and conversion.
+                  {step === 'zone'
+                    ? 'Tap your line. It sets which stats Matchday tracks: keepers get saves and clean sheets.'
+                    : group
+                      ? `Your usual spot as a ${POSITION_GROUP_LABEL[group].toLowerCase()}. Change it later in Setup.`
+                      : ''}
                 </p>
-                <m.div key={shake} animate={shake ? { x: [0, -9, 9, -6, 6, 0] } : undefined} transition={{ duration: 0.34 }}>
-                  <svg className="ob-pitch" viewBox="0 0 300 440" role="group" aria-label="Pitch">
-                    <PitchLines />
-                    {GROUPS.map((g) => {
-                      const band = BANDS[g];
-                      const on = g === group;
-                      return (
-                        <g
-                          key={g}
-                          className={on ? 'ob-band on' : 'ob-band'}
-                          role="button"
-                          tabIndex={0}
-                          aria-pressed={on}
-                          aria-label={`${POSITION_GROUP_LABEL[g]}: ${POSITION_GROUP_BLURB[g]}`}
-                          onClick={() => pickGroup(g)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              pickGroup(g);
-                            }
-                          }}
-                        >
-                          <rect x="6" y={band.y} width="288" height={band.h} rx="10" />
-                          <text x="150" y={band.y + band.h / 2 + 7} textAnchor="middle">
-                            {POSITION_GROUP_LABEL[g].toUpperCase()}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </m.div>
+                <PitchPicker
+                  step={step === 'spot' && group ? 'spot' : 'zone'}
+                  group={group}
+                  position={position}
+                  shake={shake}
+                  onGroup={pickGroup}
+                  onSpot={setPosition}
+                />
                 <p className="ob-picked" aria-live="polite">
-                  {group ? POSITION_GROUP_BLURB[group] : ' '}
+                  {step === 'zone' && group ? POSITION_GROUP_BLURB[group] : ' '}
                 </p>
-              </>
-            )}
-
-            {step === 'spot' && group && (
-              <>
-                <Rise>Which spot exactly?</Rise>
-                <p className="ob-lead">Your usual position as a {POSITION_GROUP_LABEL[group].toLowerCase()}. It can change later in Setup.</p>
-                <svg className="ob-pitch tall" viewBox="0 0 300 440" role="group" aria-label="Positions">
-                  <PitchLines />
-                  <rect className="ob-band-ghost" x="6" y={BANDS[group].y} width="288" height={BANDS[group].h} rx="10" />
-                  {POSITIONS_BY_GROUP[group].map((p) => {
-                    const [x, y] = SPOTS[p];
-                    const on = p === position;
-                    return (
-                      <g
-                        key={p}
-                        className={on ? 'ob-spot on' : 'ob-spot'}
-                        role="button"
-                        tabIndex={0}
-                        aria-pressed={on}
-                        aria-label={p}
-                        onClick={() => setPosition(p)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setPosition(p);
-                          }
-                        }}
-                      >
-                        <circle cx={x} cy={y} r="21" />
-                        <text x={x} y={y + 5} textAnchor="middle">{p}</text>
-                      </g>
-                    );
-                  })}
-                </svg>
               </>
             )}
 
             {step === 'team' && (
               <>
                 <Rise>Who do you play for?</Rise>
-                <p className="ob-lead">Each team gets its own colour on the calendar. Add every team you turn out for.</p>
+                <p className="ob-lead">Name the team and pick its colour. Each team shows in its own colour on the calendar.</p>
                 <div className="ob-team-hero">
                   <m.div
                     className="ob-crest"
@@ -403,13 +339,13 @@ export function OnboardingScreen({
                   </m.div>
                   <m.input
                     key={shake}
-                    className="ob-big-input"
+                    className={error ? 'ob-big-input bad' : 'ob-big-input'}
                     value={draftTeams[0]?.name ?? ''}
                     onChange={(e) => setTeam(0, { name: e.target.value })}
                     placeholder="Team name"
                     aria-label="Team name"
                     autoFocus
-                    animate={shake ? { x: [0, -9, 9, -6, 6, 0] } : undefined}
+                    animate={shake ? SHAKE : undefined}
                     transition={{ duration: 0.34 }}
                   />
                 </div>
@@ -431,7 +367,6 @@ export function OnboardingScreen({
                       placeholder="Another team"
                       aria-label={`Team ${i + 2} name`}
                     />
-                    <Swatches small value={team.color} onPick={(c) => setTeam(i + 1, { color: c })} />
                     <button
                       type="button"
                       className="ob-remove"
@@ -440,6 +375,7 @@ export function OnboardingScreen({
                     >
                       Remove
                     </button>
+                    <Swatches small value={team.color} onPick={(c) => setTeam(i + 1, { color: c })} />
                   </m.div>
                 ))}
                 {draftTeams.length < 6 && (
@@ -460,7 +396,7 @@ export function OnboardingScreen({
             {step === 'match' && (
               <>
                 <Rise>How does a match day usually go?</Rise>
-                <p className="ob-lead">These fill in for you each time you add a game. Change any single game when you need to.</p>
+                <p className="ob-lead">These fill in each time you add a fixture. Change any single game when it differs.</p>
                 <div className="ob-pair">
                   <div className="ob-pair-col">
                     <span className="ob-pair-label">Match length</span>
@@ -479,13 +415,7 @@ export function OnboardingScreen({
                   </div>
                   <div className="ob-pair-col">
                     <span className="ob-pair-label">Usual kick-off</span>
-                    <input
-                      className="ob-time"
-                      type="time"
-                      value={kickoff}
-                      onChange={(e) => setKickoff(e.target.value)}
-                      aria-label="Usual kick-off time"
-                    />
+                    <TimeDial value={kickoff} onChange={setKickoff} />
                   </div>
                 </div>
               </>
@@ -493,8 +423,8 @@ export function OnboardingScreen({
 
             {step === 'remind' && (
               <>
-                <Rise>When should we nudge you?</Rise>
-                <p className="ob-lead">A reminder before every kick-off you add. Pick how early.</p>
+                <Rise>How early should we remind you?</Rise>
+                <p className="ob-lead">One reminder before every kick-off you add. Pick how long before.</p>
                 <div className="ob-ladder" role="radiogroup" aria-label="Reminder">
                   {REMINDER_LEADS.map((r) => {
                     const on = r.value === lead;
@@ -527,21 +457,17 @@ export function OnboardingScreen({
                 <Rise>{`That's you, ${first}.`}</Rise>
                 <p className="ob-lead">
                   {accountsAvailable()
-                    ? 'One more step after this: sign in with your email so it is saved to an account and follows you to any phone.'
+                    ? 'One more step: sign in with your email so your card is saved to an account and follows you to any phone.'
                     : 'Everything stays on this phone. Nothing is uploaded.'}
                 </p>
-                <div className="ob-card" style={{ ['--team' as string]: teamColor }}>
-                  <div className="ob-card-pos">{position || POSITION_GROUP_LABEL[group]}</div>
-                  <div className="ob-card-name">{name.trim() || 'Player'}</div>
-                  <div className="ob-card-meta">
-                    {effectiveAge || 'Age group open'}
-                    {age !== null ? ` · ${age}` : ''}
-                  </div>
-                  <div className="ob-card-foot">
-                    <span className="ob-card-dot" />
-                    {draftTeams.filter((t) => t.name.trim()).map((t) => t.name.trim()).join(', ')}
-                  </div>
-                </div>
+                <PlayerCard
+                  name={name.trim()}
+                  position={position || POSITION_GROUP_LABEL[group]}
+                  ageGroup={effectiveAge}
+                  age={age}
+                  teams={namedTeams}
+                  color={teamColor}
+                />
                 <dl className="ob-facts">
                   <div><dt>Matches</dt><dd>{matchLength} min, kick-off {kickoff}</dd></div>
                   <div><dt>Reminder</dt><dd>{REMINDER_LEADS.find((r) => r.value === lead)?.label ?? `${lead} min before`}</dd></div>
@@ -567,7 +493,7 @@ export function OnboardingScreen({
           <span className="wide" />
         )}
         <button type="button" className="primary-btn wide" onClick={next}>
-          {step === 'welcome' ? 'Get started' : lastStep ? (accountsAvailable() ? 'Looks right' : "Let's go") : 'Continue'}
+          {step === 'welcome' ? 'Build my card' : lastStep ? (accountsAvailable() ? 'Save my card' : "Let's go") : 'Continue'}
         </button>
       </div>
       {step === 'welcome' && onSignIn && (
@@ -576,18 +502,6 @@ export function OnboardingScreen({
         </button>
       )}
     </div>
-  );
-}
-
-function PitchLines() {
-  return (
-    <g className="ob-lines" aria-hidden="true">
-      <rect x="6" y="6" width="288" height="428" rx="14" />
-      <line x1="6" y1="220" x2="294" y2="220" />
-      <circle cx="150" cy="220" r="38" />
-      <rect x="82" y="6" width="136" height="54" />
-      <rect x="82" y="380" width="136" height="54" />
-    </g>
   );
 }
 

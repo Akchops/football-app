@@ -5,6 +5,7 @@ import { useSync } from '../store/SyncProvider';
 import { JoinQuestionCard, SignInForm } from './AccountSettings';
 import { Logo } from './Logo';
 import { MovedBanner } from './MovedBanner';
+import { useNightShell } from './OnboardingArt';
 import { Spinner } from './ui';
 
 /**
@@ -114,8 +115,9 @@ export function OpeningSplash() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
+  useNightShell();
   return (
-    <div className="onboarding">
+    <div className="onboarding ob-night">
       <div className="onboard-top">
         <div className="onboard-brand">
           <Logo />
