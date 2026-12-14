@@ -14,16 +14,18 @@ import { Spinner } from './ui';
  * put back on - gets their player, teams and matches with it, instead of
  * typing them all in again.
  */
-export function SignInScreen() {
-  const { data } = useStore();
+export function SignInScreen({ onBack }: { onBack?: () => void } = {}) {
+  const { data, profile } = useStore();
   // A phone that was used before accounts came in keeps what it has.
   const hasLocal = hasContent(data);
   return (
     <Frame>
       <MovedBanner signedOut={!hasLocal} />
-      <h1>Sign in to Matchday</h1>
+      <h1 className="ob-title">{profile.onboardedAt ? 'Last step: save your player' : 'Sign in to Matchday'}</h1>
       <p className="onboard-lead">
-        {hasLocal
+        {profile.onboardedAt
+          ? `${profile.name ? `${profile.name}'s` : 'Your'} setup is ready on this phone. Enter your email and the code we send saves it to your account. Used Matchday before? Use the same email and your earlier player, teams and matches come back in its place.`
+          : hasLocal
           ? 'Everything on this phone stays where it is. Signing in saves it to your account, so another phone gets it all back by signing in.'
           : 'New here? Enter your email and the code we send makes your account. Used Matchday before? Use the same email and your player, teams and matches come straight back.'}
       </p>
@@ -31,6 +33,11 @@ export function SignInScreen() {
         intro={false}
         footnote="No password - a code by email, once on each phone. Your email is only for signing in."
       />
+      {onBack && (
+        <button className="link-btn" onClick={onBack}>
+          Back to setup
+        </button>
+      )}
     </Frame>
   );
 }
