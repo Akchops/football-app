@@ -235,6 +235,7 @@ export interface NewTeamInput {
   ageGroup: string;
   position: string;
   color: string;
+  crest?: string;
   notes: string;
 }
 

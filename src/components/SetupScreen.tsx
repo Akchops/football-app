@@ -14,6 +14,7 @@ import { ACADEMY } from '../lib/features';
 import { useSync } from '../store/SyncProvider';
 import { AiSection } from './AiSettings';
 import { DurationPicker, EmptyState, Field, Section, Segmented } from './ui';
+import { Crest, isCrest } from './Crest';
 import { useMatchesTop, useTheme } from '../useAppearance';
 import { AvatarPicker } from './Avatar';
 import type { CompetitionFormTarget } from './CompetitionFormSheet';
@@ -201,7 +202,11 @@ export function SetupScreen({
           <div className="list">
             {teams.map((t) => (
               <div key={t.id} className="comp-row">
-                <span className="swatch" style={{ background: t.color }} />
+                {isCrest(t.crest) ? (
+                  <span className="crest-mini"><Crest id={t.crest} fill={t.color} /></span>
+                ) : (
+                  <span className="swatch" style={{ background: t.color }} />
+                )}
                 <button className="comp-main" onClick={() => onEditTeam({ mode: 'edit', team: t })}>
                   <span className="comp-name">{t.name}</span>
                   <span className="comp-meta">
@@ -324,6 +329,13 @@ export function SetupScreen({
               value={settings.defaultKickoff}
               onChange={(e) => updateSettings({ defaultKickoff: e.target.value })}
             />
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => updateSettings({ defaultKickoff: settings.defaultKickoff ? '' : '16:30' })}
+            >
+              {settings.defaultKickoff ? 'Times vary: no usual time' : 'Set a usual time'}
+            </button>
           </Field>
           <Field label="Week starts on">
             <select

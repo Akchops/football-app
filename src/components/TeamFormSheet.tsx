@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../store/AppStore';
 import { AGE_GROUPS, ALL_POSITIONS, TEAM_COLORS, type Team } from '../types';
 import { Field, Sheet } from './ui';
+import { CrestPicker, isCrest } from './Crest';
 
 export interface TeamFormTarget {
   mode: 'create' | 'edit';
@@ -16,6 +17,7 @@ export function TeamFormSheet({ target, onClose }: { target: TeamFormTarget | nu
   const [ageGroup, setAgeGroup] = useState('');
   const [position, setPosition] = useState('');
   const [color, setColor] = useState(TEAM_COLORS[0]);
+  const [crest, setCrest] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
 
@@ -27,12 +29,14 @@ export function TeamFormSheet({ target, onClose }: { target: TeamFormTarget | nu
       setAgeGroup(editing.ageGroup);
       setPosition(editing.position || profile.position);
       setColor(editing.color);
+      setCrest(isCrest(editing.crest) ? editing.crest ?? '' : '');
       setNotes(editing.notes);
     } else {
       setName('');
       setAgeGroup(profile.ageGroup);
       setPosition(profile.position);
       setColor(TEAM_COLORS[teams.length % TEAM_COLORS.length]);
+      setCrest('');
       setNotes('');
     }
   }, [target, editing, teams.length, profile]);
@@ -44,7 +48,7 @@ export function TeamFormSheet({ target, onClose }: { target: TeamFormTarget | nu
       setError('Give the team a name.');
       return;
     }
-    const payload = { name: name.trim(), ageGroup, position, color, notes: notes.trim() };
+    const payload = { name: name.trim(), ageGroup, position, color, crest, notes: notes.trim() };
     if (editing) updateTeam(editing.id, payload);
     else addTeam(payload);
     onClose();
@@ -108,6 +112,10 @@ export function TeamFormSheet({ target, onClose }: { target: TeamFormTarget | nu
             />
           ))}
         </div>
+      </Field>
+
+      <Field group label="Crest" hint="Optional. Drawn in the team's colour">
+        <CrestPicker value={crest} onPick={setCrest} color={color} letter={name.trim()[0] ?? '?'} />
       </Field>
 
       <Field label="Notes" hint="Optional">

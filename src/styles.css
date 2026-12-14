@@ -4298,7 +4298,7 @@ html.ob-active, html.ob-active body { background: #04100a; }
 /* one pitch for both pitch questions */
 .ob-pitch-wrap {
   position: relative; width: min(100%, max(260px, calc((100dvh - 300px) * 300 / 440))); aspect-ratio: 300 / 440;
-  margin: 0 auto; border-radius: 16px; overflow: hidden; container-type: inline-size;
+  margin: 0 auto; border-radius: 16px; overflow: hidden; container-type: inline-size; flex: none;
 }
 .ob-pitch-cam { position: absolute; inset: 0; will-change: transform; }
 .ob-pitch-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -4415,3 +4415,40 @@ button.ob-band:hover { border-color: var(--line); }
 @media (prefers-reduced-motion: reduce) {
   .ob-screen { will-change: auto; }
 }
+
+/* ---------- team crests ---------- */
+.crest { width: 100%; height: 100%; display: block; }
+.crest-strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 3px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.crest-tile {
+  flex: none; width: 56px; height: 56px; padding: 7px; border-radius: 14px; scroll-snap-align: start;
+  border: 2px solid var(--line-soft); background: transparent; display: grid; place-items: center;
+}
+.crest-tile.on { border-color: var(--text); }
+.crest-letter { width: 100%; height: 100%; border-radius: 9px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 22px; color: #07140d; }
+.crest-mini { width: 22px; height: 22px; flex: none; display: block; }
+
+.ob-crest.art, .ob-dock-crest.art { background: transparent; border: 0; border-radius: 0; padding: 0; }
+.ob-crest.art { display: block; }
+.ob-dock-crest.art { display: block; }
+.ob-card-crest.art { background: transparent; width: 54px; height: 54px; border-radius: 0; }
+.ob-crest-pick { display: flex; flex-direction: column; margin-top: 4px; }
+.ob-crest-pick .ob-pair-label { margin-bottom: 4px; }
+.ob-crest-pick .crest-strip { margin: 0 -20px; padding: 4px 20px 8px; }
+
+/* a usual kick-off, or none */
+.ob-clock.off .ob-clock-num, .ob-clock.off .ob-clock-sep { color: var(--line); }
+.ob-clock.off .ob-dial-btn:disabled { border-color: var(--line-soft); color: var(--line); }
+.ob-switch {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  margin-top: 20px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0;
+  background: transparent; color: var(--text);
+}
+.ob-switch-track { flex: none; position: relative; width: 54px; height: 32px; border-radius: 16px; border: 2px solid var(--line); }
+.ob-switch-knob { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--line); transition: transform 0.25s, background-color 0.2s; }
+.ob-switch.on .ob-switch-track { border-color: var(--chalk); background: rgba(238, 243, 234, 0.16); }
+.ob-switch.on .ob-switch-knob { transform: translateX(22px); background: var(--chalk); }
+.ob-switch-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.ob-switch-text strong { font-size: 16px; color: var(--text); }
+
+/* the "where do you play" pitch needs less height than the exact-spot one: its lines are big targets */
+.ob-pitch-wrap.zone { width: min(100%, max(200px, calc((100dvh - 340px) * 300 / 440))); }

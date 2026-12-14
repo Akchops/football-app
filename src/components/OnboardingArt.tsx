@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { POSITIONS_BY_GROUP, POSITION_GROUP_LABEL, type PositionGroup } from '../types';
 import { springs } from '../lib/motion';
+import { Crest, isCrest } from './Crest';
 
 /* The drawn parts of the setup screens: the ball, the pitch, the progress line,
    the player card that fills in as answers arrive. Only transforms and clip-paths
@@ -49,32 +50,86 @@ export function Rise({ children, big }: { children: string; big?: boolean }) {
 
 const BALL_C = 120;
 const BALL_R = 112;
-const ring = (cx: number, cy: number, r: number, rotDeg: number) =>
-  Array.from({ length: 5 }, (_, k) => {
-    const a = ((rotDeg + 72 * k) * Math.PI) / 180;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
-  });
-const pts = (list: ReadonlyArray<readonly [number, number]>) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
-/** Five-and-one panel layout of a real ball, drawn flat: chalk panels, night seams. */
+type V3 = [number, number, number];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/**
+ * A real football: a truncated icosahedron (twelve dark pentagons, twenty chalk hexagons),
+ * worked out once from its corners, turned so a pentagon faces you a little off-centre,
+ * and drawn with every seam bent onto the sphere. Nothing here is a picture.
+ */
 const BALL = (() => {
-  const centre = ring(BALL_C, BALL_C, 34, -90);
-  const outer = Array.from({ length: 5 }, (_, k) => {
-    const a = -90 + 72 * k;
-    const rad = (a * Math.PI) / 180;
-    const cx = BALL_C + 100 * Math.cos(rad);
-    const cy = BALL_C + 100 * Math.sin(rad);
-    return ring(cx, cy, 30, a + 180);
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const ico: V3[] = [];
+  for (const a of [-1, 1]) for (const b of [-phi, phi]) ico.push([0, a, b], [a, b, 0], [b, 0, a]);
+  const near = (i: number, j: number) => {
+    const d = Math.hypot(ico[i][0] - ico[j][0], ico[i][1] - ico[j][1], ico[i][2] - ico[j][2]);
+    return Math.abs(d - 2) < 0.01;
+  };
+  const third = (a: V3, b: V3) => lerp(a, b, 1 / 3);
+
+  const pentagons: V3[][] = ico.map((a, i) => {
+    const pts = ico.flatMap((b, j) => (j !== i && near(i, j) ? [third(a, b)] : []));
+    const axis = norm(a);
+    const e1 = norm(cross(axis, [0.31, 0.57, 0.77]));
+    const e2 = cross(axis, e1);
+    return pts.sort((p, q) => Math.atan2(dot(p, e2), dot(p, e1)) - Math.atan2(dot(q, e2), dot(q, e1)));
   });
-  const seams: string[] = [];
-  outer.forEach((pent, k) => {
-    // from each corner of the middle patch out to the nearest corner of the patch beyond it
-    seams.push(`M${centre[k][0].toFixed(1)} ${centre[k][1].toFixed(1)} L${pent[0][0].toFixed(1)} ${pent[0][1].toFixed(1)}`);
-    // and from the sides of each outer patch across to its neighbour
-    const next = outer[(k + 1) % 5];
-    seams.push(`M${pent[1][0].toFixed(1)} ${pent[1][1].toFixed(1)} L${next[4][0].toFixed(1)} ${next[4][1].toFixed(1)}`);
-  });
-  return { centre, outer, seams: seams.join(' ') };
+  const hexagons: V3[][] = [];
+  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) {
+    if (near(i, j) && near(j, k) && near(i, k)) {
+      const [a, b, c] = [ico[i], ico[j], ico[k]];
+      hexagons.push([third(a, b), third(b, a), third(b, c), third(c, b), third(c, a), third(a, c)]);
+    }
+  }
+
+  // Turn the ball: the first pentagon to face us, then a small tip and twist.
+  const zAxis = norm(ico[0]);
+  const xAxis = norm(cross(zAxis, [0.2, 1, 0.1]));
+  const yAxis = cross(zAxis, xAxis);
+  const tilt = (q: V3): V3 => {
+    const ax = -0.34;
+    const ay = 0.3;
+    const y1 = q[1] * Math.cos(ax) - q[2] * Math.sin(ax);
+    const z1 = q[1] * Math.sin(ax) + q[2] * Math.cos(ax);
+    const x2 = q[0] * Math.cos(ay) + z1 * Math.sin(ay);
+    const z2 = -q[0] * Math.sin(ay) + z1 * Math.cos(ay);
+    return [x2, y1, z2];
+  };
+  const place = (p: V3): V3 => tilt(norm([dot(p, xAxis), dot(p, yAxis), dot(p, zAxis)]));
+
+  const draw = (face: V3[]) => {
+    const placed = face.map(place);
+    if (Math.max(...placed.map((q) => q[2])) < 0.02) return '';
+    const out: string[] = [];
+    const N = 6;
+    for (let i = 0; i < face.length; i++) {
+      for (let s = 0; s < N; s++) {
+        const q = place(lerp(face[i], face[(i + 1) % face.length], s / N));
+        let x = q[0];
+        let y = q[1];
+        if (q[2] < 0) {
+          const l = Math.hypot(x, y) || 1;
+          x /= l;
+          y /= l;
+        }
+        out.push(`${(BALL_C + BALL_R * x).toFixed(1)} ${(BALL_C - BALL_R * y).toFixed(1)}`);
+      }
+    }
+    return `M${out.join(' L')} Z`;
+  };
+
+  return {
+    pentagons: pentagons.map(draw).filter(Boolean).join(' '),
+    hexagons: hexagons.map(draw).filter(Boolean),
+  };
 })();
 
 export function FacetedBall() {
@@ -87,19 +142,16 @@ export function FacetedBall() {
         <clipPath id={clip}><circle cx={BALL_C} cy={BALL_C} r={BALL_R} /></clipPath>
         <mask id={shade}>
           <rect width="240" height="240" fill="#fff" />
-          <circle cx="98" cy="96" r="104" fill="#000" />
+          <circle cx="96" cy="92" r="108" fill="#000" />
         </mask>
       </defs>
       <circle cx={BALL_C} cy={BALL_C} r={BALL_R} fill="#eef3ea" />
-      <g clipPath={`url(#${clip})`}>
-        <polygon points={pts(BALL.centre)} fill="#07140d" stroke="#07140d" strokeWidth="4" strokeLinejoin="round" />
-        {BALL.outer.map((p, i) => (
-          <polygon key={i} points={pts(p)} fill="#07140d" stroke="#07140d" strokeWidth="4" strokeLinejoin="round" />
-        ))}
-        <path d={BALL.seams} fill="none" stroke="#07140d" strokeWidth="3.4" strokeLinecap="round" />
-        <circle cx={BALL_C} cy={BALL_C} r={BALL_R} fill="rgba(7,20,13,0.2)" mask={`url(#${shade})`} />
+      <g clipPath={`url(#${clip})`} stroke="#07140d" strokeWidth="3.6" strokeLinejoin="round">
+        {BALL.hexagons.map((d, i) => <path key={i} d={d} fill="#eef3ea" />)}
+        <path d={BALL.pentagons} fill="#07140d" />
+        <circle cx={BALL_C} cy={BALL_C} r={BALL_R} fill="rgba(7,20,13,0.22)" stroke="none" mask={`url(#${shade})`} />
       </g>
-      <circle cx={BALL_C} cy={BALL_C} r={BALL_R - 1.5} fill="none" stroke="#07140d" strokeWidth="3" />
+      <circle cx={BALL_C} cy={BALL_C} r={BALL_R - 1.8} fill="none" stroke="#07140d" strokeWidth="3.6" />
     </svg>
   );
 }
@@ -171,6 +223,8 @@ export function HeroArt() {
 
 /* ---------- progress ---------- */
 
+const START = 0.3;
+
 /** A touchline that draws itself across the top, with a ball riding the front of it. */
 export function ProgressTrack({ index, total }: { index: number; total: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -185,7 +239,9 @@ export function ProgressTrack({ index, total }: { index: number; total: number }
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const progress = total > 0 ? index / total : 0;
+  // The bar starts about a third full, so the first answer already feels like a move.
+  const at = (i: number) => (total > 0 ? START + (1 - START) * (i / total) : START);
+  const progress = at(index);
   const half = Math.round(total / 2);
   return (
     <div className="ob-track" ref={ref} aria-hidden="true">
@@ -195,7 +251,7 @@ export function ProgressTrack({ index, total }: { index: number; total: number }
         <span
           key={i}
           className={`ob-tick${i <= index ? ' done' : ''}${i === half ? ' half' : ''}`}
-          style={{ left: `${(i / total) * 100}%` }}
+          style={{ left: `${at(i) * 100}%` }}
         />
       ))}
       <m.span
@@ -230,8 +286,10 @@ function Slot({ value, placeholder }: { value: string; placeholder: string }) {
 }
 
 /** The small card docked under the progress line. Each answer lands on it as it is given. */
-export function LiveCard(props: { name: string; position: string; ageGroup: string; team: string; color: string | null }) {
-  const { name, position, ageGroup, team, color } = props;
+export function LiveCard(props: {
+  name: string; position: string; ageGroup: string; team: string; color: string | null; crest: string;
+}) {
+  const { name, position, ageGroup, team, color, crest } = props;
   return (
     <m.div
       className="ob-dock"
@@ -240,14 +298,18 @@ export function LiveCard(props: { name: string; position: string; ageGroup: stri
       animate={{ clipPath: 'inset(0 0 0% 0)' }}
       transition={springs.smooth}
     >
-      <m.span
-        className="ob-dock-crest"
-        initial={false}
-        animate={{ backgroundColor: color ?? 'rgba(238,243,234,0)' }}
-        transition={springs.snappy}
-      >
-        {team ? team[0].toUpperCase() : ''}
-      </m.span>
+      {color && isCrest(crest) ? (
+        <span className="ob-dock-crest art"><Crest id={crest} fill={color} /></span>
+      ) : (
+        <m.span
+          className="ob-dock-crest"
+          initial={false}
+          animate={{ backgroundColor: color ?? 'rgba(238,243,234,0)' }}
+          transition={springs.snappy}
+        >
+          {team ? team[0].toUpperCase() : ''}
+        </m.span>
+      )}
       <span className="ob-dock-text">
         <span className="ob-dock-name">
           <Slot value={name.trim()} placeholder="Your name" />
@@ -266,9 +328,9 @@ export function LiveCard(props: { name: string; position: string; ageGroup: stri
 
 /** The finished card on the last screen: the same card, full size. */
 export function PlayerCard(props: {
-  name: string; position: string; ageGroup: string; age: number | null; teams: string[]; color: string;
+  name: string; position: string; ageGroup: string; age: number | null; teams: string[]; color: string; crest: string;
 }) {
-  const { name, position, ageGroup, age, teams, color } = props;
+  const { name, position, ageGroup, age, teams, color, crest } = props;
   const row = (i: number, child: string) => (
     <span className="ob-card-mask">
       <m.span
@@ -295,7 +357,9 @@ export function PlayerCard(props: {
         <rect x="-10" y="120" width="120" height="90" />
       </svg>
       <div className="ob-card-top">
-        <span className="ob-card-crest" aria-hidden="true">{(teams[0] ?? '?')[0].toUpperCase()}</span>
+        <span className={isCrest(crest) ? 'ob-card-crest art' : 'ob-card-crest'} aria-hidden="true">
+          {isCrest(crest) ? <Crest id={crest} fill="#07140d" ink={color} /> : (teams[0] ?? '?')[0].toUpperCase()}
+        </span>
         <div className="ob-card-pos">{row(0, position)}</div>
       </div>
       <div className="ob-card-name">{row(1, name || 'Player')}</div>
@@ -355,7 +419,7 @@ export function PitchPicker(props: {
   return (
     <m.div
       key={shake}
-      className="ob-pitch-wrap"
+      className={`ob-pitch-wrap ${step}`}
       animate={shake ? { x: [0, -9, 9, -6, 6, 0] } : undefined}
       transition={{ duration: 0.34 }}
     >
@@ -501,8 +565,13 @@ export function DateFields({
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** Kick-off as two scoreboard dials, hours and five-minute steps. */
-export function TimeDial({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/**
+ * Kick-off as two scoreboard dials, hours and five-minute steps, with a switch for the
+ * players whose match times change every week: switched on, there is no usual time at all.
+ */
+export function TimeDial({
+  value, onChange, varies, onVaries,
+}: { value: string; onChange: (v: string) => void; varies: boolean; onVaries: (v: boolean) => void }) {
   const [h, mi] = value.split(':').map((s) => Number(s));
   const hour = Number.isFinite(h) ? h : 10;
   const minute = Number.isFinite(mi) ? mi : 0;
@@ -516,18 +585,33 @@ export function TimeDial({ value, onChange }: { value: string; onChange: (v: str
     </svg>
   );
   return (
-    <div className="ob-clock" role="group" aria-label="Usual kick-off time">
-      <div className="ob-clock-col">
-        <button type="button" className="ob-dial-btn small" onClick={() => bump(1, 0)} aria-label="Later by an hour">{arrow(true)}</button>
-        <span className="ob-clock-num" aria-live="polite">{pad2(hour)}</span>
-        <button type="button" className="ob-dial-btn small" onClick={() => bump(-1, 0)} aria-label="Earlier by an hour">{arrow(false)}</button>
+    <>
+      <div className={varies ? 'ob-clock off' : 'ob-clock'} role="group" aria-label="Usual kick-off time" aria-disabled={varies}>
+        <div className="ob-clock-col">
+          <button type="button" className="ob-dial-btn small" disabled={varies} onClick={() => bump(1, 0)} aria-label="Later by an hour">{arrow(true)}</button>
+          <span className="ob-clock-num" aria-live="polite">{varies ? '--' : pad2(hour)}</span>
+          <button type="button" className="ob-dial-btn small" disabled={varies} onClick={() => bump(-1, 0)} aria-label="Earlier by an hour">{arrow(false)}</button>
+        </div>
+        <span className="ob-clock-sep" aria-hidden="true">:</span>
+        <div className="ob-clock-col">
+          <button type="button" className="ob-dial-btn small" disabled={varies} onClick={() => bump(0, 1)} aria-label="Later by five minutes">{arrow(true)}</button>
+          <span className="ob-clock-num" aria-live="polite">{varies ? '--' : pad2(minute)}</span>
+          <button type="button" className="ob-dial-btn small" disabled={varies} onClick={() => bump(0, -1)} aria-label="Earlier by five minutes">{arrow(false)}</button>
+        </div>
       </div>
-      <span className="ob-clock-sep" aria-hidden="true">:</span>
-      <div className="ob-clock-col">
-        <button type="button" className="ob-dial-btn small" onClick={() => bump(0, 1)} aria-label="Later by five minutes">{arrow(true)}</button>
-        <span className="ob-clock-num" aria-live="polite">{pad2(minute)}</span>
-        <button type="button" className="ob-dial-btn small" onClick={() => bump(0, -1)} aria-label="Earlier by five minutes">{arrow(false)}</button>
-      </div>
-    </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={varies}
+        className={varies ? 'ob-switch on' : 'ob-switch'}
+        onClick={() => onVaries(!varies)}
+      >
+        <span className="ob-switch-track" aria-hidden="true"><span className="ob-switch-knob" /></span>
+        <span className="ob-switch-text">
+          <strong>No usual time</strong>
+          <span>It changes every match. You set it each time.</span>
+        </span>
+      </button>
+    </>
   );
 }

@@ -241,7 +241,7 @@ export function toMatchInput(
     teamId: options.teamId,
     opponent: row.opponent.trim() || 'TBC',
     date: row.date,
-    time: row.time || options.defaultTime,
+    time: row.time || options.defaultTime || '00:00',
     venue: row.venue,
     location: row.location.trim(),
     durationMinutes: row.durationMinutes && row.durationMinutes > 0 ? row.durationMinutes : options.defaultLength,

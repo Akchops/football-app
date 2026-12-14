@@ -42,6 +42,8 @@ export interface Team {
   /** Usual position at this team; a keeper might play outfield for a second side. */
   position: string;
   color: string;
+  /** One of the drawn crests (see Crest.tsx); empty or missing means the plain lettered square. */
+  crest?: string;
   notes: string;
   createdAt: string;
   /** Bumped on every edit; when two devices disagree, the newest one wins. */

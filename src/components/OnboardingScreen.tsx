@@ -12,6 +12,7 @@ import { useSync } from '../store/SyncProvider';
 import { BusyLabel } from './ui';
 import { JoinQuestionCard } from './AccountSettings';
 import { Logo } from './Logo';
+import { Crest, CrestPicker, isCrest } from './Crest';
 import { MovedBanner } from './MovedBanner';
 import {
   DateFields, HeroArt, LiveCard, PitchPicker, PlayerCard, ProgressTrack, Rise, TimeDial, useNightShell,
@@ -20,6 +21,7 @@ import {
 interface DraftTeam {
   name: string;
   color: string;
+  crest: string;
 }
 
 type StepId = 'welcome' | 'name' | 'born' | 'age' | 'zone' | 'spot' | 'team' | 'match' | 'remind' | 'review';
@@ -54,20 +56,18 @@ export function OnboardingScreen({
   const [touchedAge, setTouchedAge] = useState(Boolean(profile.ageGroup));
   const [group, setGroup] = useState<PositionGroup | null>(profile.onboardedAt ? profile.positionGroup : null);
   const [position, setPosition] = useState(profile.onboardedAt ? profile.position : '');
-  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>([{ name: '', color: TEAM_COLORS[0] }]);
+  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>([{ name: '', color: TEAM_COLORS[0], crest: '' }]);
   const [matchLength, setMatchLength] = useState(settings.defaultMatchLength);
-  const [kickoff, setKickoff] = useState(settings.defaultKickoff);
+  const [kickoff, setKickoff] = useState(settings.defaultKickoff || '16:30');
+  const [kickoffVaries, setKickoffVaries] = useState(settings.defaultKickoff === '');
   const [lead, setLead] = useState(settings.reminderLeadMinutes);
 
   const age = useMemo(() => currentAge(dob), [dob]);
   const suggested = useMemo(() => suggestAgeGroup(dob), [dob]);
   const effectiveAge = touchedAge ? ageGroup : suggested || ageGroup;
 
-  // The exact-position screen has nothing to choose for a keeper.
-  const steps = useMemo<StepId[]>(() => {
-    const all: StepId[] = ['welcome', 'name', 'born', 'age', 'zone', 'spot', 'team', 'match', 'remind', 'review'];
-    return group === 'goalkeeper' ? all.filter((s) => s !== 'spot') : all;
-  }, [group]);
+  // Every player sees the same ten screens; a keeper's exact-spot screen just has the one spot, already chosen.
+  const steps: StepId[] = ['welcome', 'name', 'born', 'age', 'zone', 'spot', 'team', 'match', 'remind', 'review'];
   const step = steps[Math.min(stepIndex, steps.length - 1)];
 
   const go = (to: number) => {
@@ -97,10 +97,11 @@ export function OnboardingScreen({
         ageGroup: effectiveAge,
         position,
         color: team.color,
+        ...(isCrest(team.crest) ? { crest: team.crest } : {}),
         notes: '',
       });
     }
-    updateSettings({ defaultMatchLength: matchLength, defaultKickoff: kickoff, reminderLeadMinutes: lead });
+    updateSettings({ defaultMatchLength: matchLength, defaultKickoff: kickoffVaries ? '' : kickoff, reminderLeadMinutes: lead });
     updateProfile({
       name: name.trim(),
       dateOfBirth: dob,
@@ -186,6 +187,7 @@ export function OnboardingScreen({
           ageGroup={effectiveAge}
           team={namedTeams[0] ?? ''}
           color={namedTeams.length > 0 ? teamColor : null}
+          crest={draftTeams[0]?.crest ?? ''}
         />
       )}
 
@@ -306,9 +308,11 @@ export function OnboardingScreen({
                 <p className="ob-lead">
                   {step === 'zone'
                     ? 'Tap your line. It sets which stats Matchday tracks: keepers get saves and clean sheets.'
-                    : group
-                      ? `Your usual spot as a ${POSITION_GROUP_LABEL[group].toLowerCase()}. Change it later in Setup.`
-                      : ''}
+                    : group === 'goalkeeper'
+                      ? 'A keeper has one spot, and it is already picked. Nothing to choose here.'
+                      : group
+                        ? `Your usual spot as a ${POSITION_GROUP_LABEL[group].toLowerCase()}. Change it later in Setup.`
+                        : ''}
                 </p>
                 <PitchPicker
                   step={step === 'spot' && group ? 'spot' : 'zone'}
@@ -327,16 +331,22 @@ export function OnboardingScreen({
             {step === 'team' && (
               <>
                 <Rise>Who do you play for?</Rise>
-                <p className="ob-lead">Name the team and pick its colour. Each team shows in its own colour on the calendar.</p>
+                <p className="ob-lead">Name the team, pick its colour and, if you like, a crest. Each team shows in its own colour on the calendar.</p>
                 <div className="ob-team-hero">
-                  <m.div
-                    className="ob-crest"
-                    animate={{ backgroundColor: teamColor }}
-                    transition={springs.snappy}
-                    aria-hidden="true"
-                  >
-                    {(draftTeams[0]?.name.trim()[0] ?? '?').toUpperCase()}
-                  </m.div>
+                  {isCrest(draftTeams[0]?.crest) ? (
+                    <span className="ob-crest art" aria-hidden="true">
+                      <Crest id={draftTeams[0].crest} fill={teamColor} />
+                    </span>
+                  ) : (
+                    <m.div
+                      className="ob-crest"
+                      animate={{ backgroundColor: teamColor }}
+                      transition={springs.snappy}
+                      aria-hidden="true"
+                    >
+                      {(draftTeams[0]?.name.trim()[0] ?? '?').toUpperCase()}
+                    </m.div>
+                  )}
                   <m.input
                     key={shake}
                     className={error ? 'ob-big-input bad' : 'ob-big-input'}
@@ -350,6 +360,15 @@ export function OnboardingScreen({
                   />
                 </div>
                 <Swatches value={teamColor} onPick={(c) => setTeam(0, { color: c })} />
+                <div className="ob-crest-pick">
+                  <span className="ob-pair-label">Crest</span>
+                  <CrestPicker
+                    value={draftTeams[0]?.crest ?? ''}
+                    color={teamColor}
+                    letter={draftTeams[0]?.name.trim()[0] ?? '?'}
+                    onPick={(id) => setTeam(0, { crest: id })}
+                  />
+                </div>
 
                 {draftTeams.slice(1).map((team, i) => (
                   <m.div
@@ -383,7 +402,7 @@ export function OnboardingScreen({
                     type="button"
                     className="link-btn ob-add"
                     onClick={() =>
-                      setDraftTeams((l) => [...l, { name: '', color: TEAM_COLORS[l.length % TEAM_COLORS.length] }])
+                      setDraftTeams((l) => [...l, { name: '', color: TEAM_COLORS[l.length % TEAM_COLORS.length], crest: '' }])
                     }
                   >
                     Add another team
@@ -415,7 +434,7 @@ export function OnboardingScreen({
                   </div>
                   <div className="ob-pair-col">
                     <span className="ob-pair-label">Usual kick-off</span>
-                    <TimeDial value={kickoff} onChange={setKickoff} />
+                    <TimeDial value={kickoff} onChange={setKickoff} varies={kickoffVaries} onVaries={setKickoffVaries} />
                   </div>
                 </div>
               </>
@@ -467,9 +486,10 @@ export function OnboardingScreen({
                   age={age}
                   teams={namedTeams}
                   color={teamColor}
+                  crest={draftTeams[0]?.crest ?? ''}
                 />
                 <dl className="ob-facts">
-                  <div><dt>Matches</dt><dd>{matchLength} min, kick-off {kickoff}</dd></div>
+                  <div><dt>Matches</dt><dd>{matchLength} min, {kickoffVaries ? 'kick-off varies' : `kick-off ${kickoff}`}</dd></div>
                   <div><dt>Reminder</dt><dd>{REMINDER_LEADS.find((r) => r.value === lead)?.label ?? `${lead} min before`}</dd></div>
                 </dl>
               </>

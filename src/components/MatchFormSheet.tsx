@@ -317,6 +317,10 @@ export function MatchFormSheet({
       setError('Pick a date for the match.');
       return;
     }
+    if (!time && !settings.defaultKickoff) {
+      setError('Set the kick-off time for this match.');
+      return;
+    }
     const payload = {
       opponent: opponent.trim(),
       date,
